@@ -1,0 +1,14 @@
+CREATE TYPE "Role" AS ENUM ('USER','ADMIN');
+CREATE TYPE "BookingStatus" AS ENUM ('PENDING','CONFIRMED','CANCELLED','REFUNDED','FAILED');
+CREATE TYPE "PaymentStatus" AS ENUM ('CREATED','PAID','FAILED','REFUNDED');
+CREATE TABLE "User" ("id" TEXT PRIMARY KEY,"name" TEXT NOT NULL,"email" TEXT NOT NULL UNIQUE,"passwordHash" TEXT NOT NULL,"phone" TEXT,"role" "Role" NOT NULL DEFAULT 'USER',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "Bus" ("id" TEXT PRIMARY KEY,"name" TEXT NOT NULL,"operator" TEXT NOT NULL,"busType" TEXT NOT NULL,"amenities" TEXT[] NOT NULL,"seatCount" INTEGER NOT NULL);
+CREATE TABLE "Route" ("id" TEXT PRIMARY KEY,"source" TEXT NOT NULL,"destination" TEXT NOT NULL,"distance" INTEGER NOT NULL,UNIQUE("source","destination"));
+CREATE TABLE "Schedule" ("id" TEXT PRIMARY KEY,"busId" TEXT NOT NULL REFERENCES "Bus"("id"),"routeId" TEXT NOT NULL REFERENCES "Route"("id"),"departure" TIMESTAMP(3) NOT NULL,"arrival" TIMESTAMP(3) NOT NULL,"fare" INTEGER NOT NULL);
+CREATE INDEX "Schedule_routeId_departure_idx" ON "Schedule"("routeId","departure");
+CREATE TABLE "Seat" ("id" TEXT PRIMARY KEY,"scheduleId" TEXT NOT NULL REFERENCES "Schedule"("id") ON DELETE CASCADE,"number" TEXT NOT NULL,"type" TEXT NOT NULL,UNIQUE("scheduleId","number"));
+CREATE TABLE "Booking" ("id" TEXT PRIMARY KEY,"pnr" TEXT NOT NULL UNIQUE,"userId" TEXT NOT NULL REFERENCES "User"("id"),"scheduleId" TEXT NOT NULL REFERENCES "Schedule"("id"),"status" "BookingStatus" NOT NULL DEFAULT 'PENDING',"total" INTEGER NOT NULL,"expiresAt" TIMESTAMP(3) NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "Passenger" ("id" TEXT PRIMARY KEY,"bookingId" TEXT NOT NULL REFERENCES "Booking"("id") ON DELETE CASCADE,"name" TEXT NOT NULL,"age" INTEGER NOT NULL,"gender" TEXT NOT NULL,"seatNumber" TEXT);
+CREATE TABLE "BookingSeat" ("id" TEXT PRIMARY KEY,"bookingId" TEXT NOT NULL REFERENCES "Booking"("id") ON DELETE CASCADE,"seatId" TEXT NOT NULL UNIQUE REFERENCES "Seat"("id"));
+CREATE INDEX "BookingSeat_bookingId_idx" ON "BookingSeat"("bookingId");
+CREATE TABLE "Payment" ("id" TEXT PRIMARY KEY,"bookingId" TEXT NOT NULL UNIQUE REFERENCES "Booking"("id") ON DELETE CASCADE,"razorpayOrderId" TEXT UNIQUE,"razorpayPaymentId" TEXT UNIQUE,"amount" INTEGER NOT NULL,"status" "PaymentStatus" NOT NULL DEFAULT 'CREATED',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);

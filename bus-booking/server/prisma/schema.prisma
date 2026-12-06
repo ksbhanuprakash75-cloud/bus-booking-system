@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  REFUNDED
+  FAILED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  phone        String?
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  bookings     Booking[]
+}
+
+model Bus {
+  id        String     @id @default(cuid())
+  name      String
+  operator  String
+  busType   String
+  amenities String[]
+  seatCount Int
+  schedules Schedule[]
+}
+
+model Route {
+  id          String     @id @default(cuid())
+  source      String
+  destination String
+  distance    Int
+  schedules   Schedule[]
+
+  @@unique([source, destination])
+}
+
+model Schedule {
+  id        String    @id @default(cuid())
+  busId     String
+  routeId   String
+  departure DateTime
+  arrival   DateTime
+  fare      Int
+  bus       Bus       @relation(fields: [busId], references: [id])
+  route     Route     @relation(fields: [routeId], references: [id])
+  seats     Seat[]
+  bookings  Booking[]
+
+  @@index([routeId, departure])
+}
+
+model Seat {
+  id          String        @id @default(cuid())
+  scheduleId  String
+  number      String
+  type        String
+  schedule    Schedule      @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+
+  @@unique([scheduleId, number])
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  pnr         String        @unique
+  userId      String
+  scheduleId  String
+  status      BookingStatus @default(PENDING)
+  total       Int
+  expiresAt   DateTime
+  createdAt   DateTime      @default(now())
+  user        User          @relation(fields: [userId], references: [id])
+  schedule    Schedule      @relation(fields: [scheduleId], references: [id])
+  passengers  Passenger[]
+  bookingSeats BookingSeat[]
+  payment     Payment?
+}
+
+model Passenger {
+  id        String  @id @default(cuid())
+  bookingId String
+  name      String
+  age       Int
+  gender    String
+  seatNumber String?
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model BookingSeat {
+  id        String  @id @default(cuid())
+  bookingId String
+  seatId    String  @unique
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat      Seat    @relation(fields: [seatId], references: [id])
+
+  @@index([bookingId])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  bookingId         String        @unique
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  amount            Int
+  status            PaymentStatus @default(CREATED)
+  createdAt         DateTime      @default(now())
+  booking           Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
